@@ -14,9 +14,6 @@ pub const INPUT_METHODS: &[&str] = &["keyboard", "mouse", "clipboard", "file-tra
 
 pub fn apply() {
     *config::APP_NAME.write().unwrap() = PRODUCT_NAME.to_owned();
-    // Full display branding has a space; executable/service/config identities need a
-    // stable token so paths and process-name checks remain valid on every platform.
-    *config::ORG.write().unwrap() = "wkaite".to_owned();
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = SERVER_HOST.to_owned();
 
     {

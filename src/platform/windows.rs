@@ -2356,6 +2356,9 @@ Set oLink = oWS.CreateShortcut(sLinkFile)
 oLink.Save
         ",
             app_name = app_name,
+            exe = exe,
+            id = id,
+            shortcut_icon_location = shortcut_icon_location,
         ),
         "connect_shortcut",
     )?

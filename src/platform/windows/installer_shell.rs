@@ -41,15 +41,15 @@ pub(super) fn shortcut_bytes_named(
     icon_location: Option<&str>,
     display_name: Option<&str>,
 ) -> ResultType<Vec<u8>> {
+    // The shortcut filename carries the public name; shortcuts created from the
+    // VBS path set their display title explicitly. The pinned windows crate has
+    // no IShellLinkW::SetName binding, so do not depend on it here.
+    let _ = display_name;
     let _com = initialize_shell_com()?;
     let link: Shell::IShellLinkW =
         unsafe { Com::CoCreateInstance(&Shell::ShellLink, None, Com::CLSCTX_INPROC_SERVER) }?;
     let target_path = wide_string(target_path);
     unsafe { link.SetPath(PCWSTR(target_path.as_ptr())) }?;
-    if let Some(display_name) = display_name {
-        let display_name = wide_string(display_name);
-        unsafe { link.SetName(PCWSTR(display_name.as_ptr())) }?;
-    }
     if let Some(arguments) = arguments {
         let arguments = wide_string(arguments);
         unsafe { link.SetArguments(PCWSTR(arguments.as_ptr())) }?;
