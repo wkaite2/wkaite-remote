@@ -16,7 +16,6 @@ env:
 
 jobs:
   generate_bridge:
-    if: ${{ !inputs.windows-only || !matrix.job['arm64-only'] }}
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -41,12 +40,18 @@ jobs:
               arm64-only: true,
             }
     steps:
+      - name: Skip unused Windows ARM64 bridge
+        if: ${{ inputs.windows-only && matrix.job['arm64-only'] }}
+        run: echo "Skipping the Flutter 3.44 bridge for a Windows x64-only release."
+
       - name: Checkout source code
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           submodules: recursive
 
       - name: Install prerequisites
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         run: |
           sudo apt-get install ca-certificates -y
           sudo apt-get update -y
@@ -66,6 +71,7 @@ jobs:
             wget
 
       - name: Install Rust toolchain
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
@@ -73,10 +79,12 @@ jobs:
           components: "rustfmt"
 
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         with:
           prefix-key: bridge-${{ matrix.job.os }}
 
       - name: Cache Bridge
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         id: cache-bridge
         uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
         with:
@@ -84,6 +92,7 @@ jobs:
           key: bridge-${{ matrix.job.flutter-version }}
 
       - name: Install flutter
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: "stable"
@@ -91,6 +100,7 @@ jobs:
           cache: true
 
       - name: Install flutter rust bridge deps
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         shell: bash
         run: |
           cargo install cargo-expand --version ${{ env.CARGO_EXPAND_VERSION }} --locked
@@ -106,11 +116,13 @@ jobs:
           pushd flutter && flutter pub get && popd
 
       - name: Run flutter rust bridge
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         run: |
           ~/.cargo/bin/flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           cp ./flutter/macos/Runner/bridge_generated.h ./flutter/ios/Runner/bridge_generated.h
 
       - name: Upload Artifact
+        if: ${{ !(inputs.windows-only && matrix.job['arm64-only']) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ matrix.job.artifact-name }}
