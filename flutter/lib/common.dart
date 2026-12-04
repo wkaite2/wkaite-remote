@@ -3731,27 +3731,8 @@ Color? disabledTextColor(BuildContext context, bool enabled) {
 }
 
 Widget loadPowered(BuildContext context) {
-  if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == 'Y') {
-    return SizedBox.shrink();
-  }
-  return MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: GestureDetector(
-      onTap: () {
-        launchUrl(Uri.parse('https://rustdesk.com'));
-      },
-      child: Opacity(
-          opacity: 0.5,
-          child: Text(
-            translate("powered_by_me"),
-            overflow: TextOverflow.clip,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontSize: 9, decoration: TextDecoration.underline),
-          )),
-    ),
-  ).marginOnly(top: 6);
+  // The branded build carries its own name and must not show a vendor credit.
+  return const SizedBox.shrink();
 }
 
 const _kDefaultLogoAsset = 'assets/logo.png';
@@ -3849,11 +3830,12 @@ bool isInHomePage() {
   return controller.state.value.selected == 0;
 }
 
+// This build has a fixed self-hosted service and no operator preset password.
+// Keep the warning helper for upstream-compatible packaging, but never render the
+// startup banner in the branded client.
+bool shouldShowPresetPasswordWarning() => false;
+
 Widget _buildPresetPasswordWarning() {
-  if (bind.mainGetBuildinOption(key: kOptionRemovePresetPasswordWarning) !=
-      'N') {
-    return SizedBox.shrink();
-  }
   return Container(
     color: Colors.yellow,
     child: Column(
@@ -3878,7 +3860,7 @@ Widget _buildPresetPasswordWarning() {
 }
 
 Widget buildPresetPasswordWarningMobile() {
-  if (bind.isPresetPasswordMobileOnly()) {
+  if (shouldShowPresetPasswordWarning() && bind.isPresetPasswordMobileOnly()) {
     return _buildPresetPasswordWarning();
   } else {
     return SizedBox.shrink();
@@ -3886,14 +3868,16 @@ Widget buildPresetPasswordWarningMobile() {
 }
 
 Widget buildPresetPasswordWarning() {
+  if (!shouldShowPresetPasswordWarning()) {
+    return const SizedBox.shrink();
+  }
   return FutureBuilder<bool>(
     future: bind.isPresetPassword(),
     builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return CircularProgressIndicator(); // Show a loading spinner while waiting for the Future to complete
       } else if (snapshot.hasError) {
-        return Text(
-            'Error: ${snapshot.error}'); // Show an error message if the Future completed with an error
+        return SizedBox.shrink();
       } else if (snapshot.hasData && snapshot.data == true) {
         return _buildPresetPasswordWarning();
       } else {

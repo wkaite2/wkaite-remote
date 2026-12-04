@@ -110,7 +110,8 @@ pub use acl::{
 };
 use installer_handoff::{run_cmds, InstallCommands};
 use installer_shell::{
-    escape_nested_cmd_ampersands, shortcut_bytes, staged_shortcut_commands,
+    escape_nested_cmd_ampersands, shortcut_bytes, shortcut_bytes_named,
+    staged_shortcut_commands,
     staged_tray_shortcut_commands, validate_install_value,
 };
 pub use verified_update::{
@@ -550,7 +551,7 @@ fn service_main(arguments: Vec<OsString>) {
 
 pub fn start_os_service() {
     if let Err(e) =
-        windows_service::service_dispatcher::start(crate::get_app_name(), ffi_service_main)
+        windows_service::service_dispatcher::start(crate::platform::installation_name(), ffi_service_main)
     {
         log::error!("start_service failed: {}", e);
     }
@@ -670,7 +671,7 @@ async fn run_service(_arguments: Vec<OsString>) -> ResultType<()> {
     };
 
     // Register system service event handler
-    let status_handle = service_control_handler::register(crate::get_app_name(), event_handler)?;
+    let status_handle = service_control_handler::register(crate::platform::installation_name(), event_handler)?;
 
     let next_status = ServiceStatus {
         // Should match the one from system service registry
@@ -1346,8 +1347,12 @@ fn get_subkey(name: &str, wow: bool) -> String {
     }
 }
 
+fn get_install_identity() -> String {
+    crate::platform::installation_name()
+}
+
 fn get_valid_subkey() -> String {
-    let app_name = crate::get_app_name();
+    let app_name = get_install_identity();
     let subkey = format!("{HKLM_PREFIX}Software\\{app_name}\\InstallState\\{app_name}");
     if !get_reg_of(&subkey, "InstallLocation").is_empty() {
         return subkey;
@@ -1369,8 +1374,8 @@ fn get_valid_subkey() -> String {
 
 // Return install options other than InstallLocation.
 pub fn get_install_options() -> String {
-    let app_name = crate::get_app_name();
-    let subkey = format!(".{}", app_name.to_lowercase());
+    let install_name = crate::platform::installation_name();
+    let subkey = format!(".{}", install_name.to_lowercase());
     let mut opts = HashMap::new();
 
     let desktop_shortcuts = get_reg_of_hkcr(&subkey, REG_NAME_INSTALL_DESKTOPSHORTCUTS);
@@ -1396,7 +1401,7 @@ pub fn get_silent_install_options(printer_override: Option<bool>) -> &'static st
     let install_printer = match printer_override {
         Some(override_value) => override_value,
         None => {
-            let app_name = crate::get_app_name();
+            let app_name = crate::platform::installation_name();
             let subkey = format!(".{}", app_name.to_lowercase());
             let printer = get_reg_of_hkcr(&subkey, REG_NAME_INSTALL_PRINTER);
             printer.as_deref() == Some("1")
@@ -1427,7 +1432,7 @@ pub fn get_install_info() -> (String, String, String, String) {
 }
 
 fn get_default_install_info() -> (String, String, String, String) {
-    get_install_info_with_subkey(get_subkey(&crate::get_app_name(), false))
+    get_install_info_with_subkey(get_subkey(&get_install_identity(), false))
 }
 
 fn get_default_install_path() -> String {
@@ -1444,7 +1449,7 @@ fn get_default_install_path() -> String {
             pf = tmp;
         }
     }
-    format!("{}\\{}", pf, crate::get_app_name())
+    format!("{}\\{}", pf, get_install_identity())
 }
 
 pub fn check_update_broker_process() -> ResultType<()> {
@@ -1502,7 +1507,7 @@ fn get_install_info_with_subkey(subkey: String) -> (String, String, String, Stri
         "%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\{}",
         crate::get_app_name()
     );
-    let exe = format!("{}\\{}.exe", path, crate::get_app_name());
+    let exe = format!("{}\\{}.exe", path, get_install_identity());
     (subkey, path, start_menu, exe)
 }
 
@@ -1538,7 +1543,7 @@ pub fn rename_exe_cmd(src_exe: &str, path: &str) -> ResultType<String> {
         .ok_or(anyhow!("Can't get file name of {src_exe}"))?
         .to_string_lossy()
         .to_string();
-    let app_name = crate::get_app_name();
+    let app_name = crate::platform::installation_name();
     if src_exe_filename == format!("{app_name}.exe") {
         Ok("".to_owned())
     } else {
@@ -1653,7 +1658,7 @@ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> Res
     if versions.len() > 2 {
         version_build = versions[2];
     }
-    let app_name = crate::get_app_name();
+    let app_name = crate::platform::installation_name();
 
     let current_exe = std::env::current_exe()?;
     let cur_exe = current_exe
@@ -1677,7 +1682,12 @@ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> Res
     // Do not stage privileged shortcut artifacts in the user-writable `%TEMP%`.
     let tmp_path = "%RUSTDESK_OUTPUT_DIR%".to_owned();
     let (mk_shortcut_commands, mk_shortcut_file) = staged_shortcut_commands(
-        shortcut_bytes(&exe, None, shortcut_icon_location.as_deref())?,
+        shortcut_bytes_named(
+            &exe,
+            None,
+            shortcut_icon_location.as_deref(),
+            Some(crate::get_app_name().as_str()),
+        )?,
         &format!("{app_name}.lnk"),
     )?;
     let (uninstall_shortcut_commands, uninstall_shortcut_file) = staged_shortcut_commands(
@@ -1765,6 +1775,7 @@ copy /Y \"{tmp_path}\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsoft\\Windows\
         Some(reg_value_desktop_shortcuts),
         Some(reg_value_printer),
     );
+    let display_name = crate::get_app_name();
     let after_install = native_after_install_commands(
         format!("{after_install}\r\n{install_remote_printer}"),
         &exe,
@@ -1781,12 +1792,12 @@ md \"{path}\"
 {copy_exe}
 reg add {subkey} /f
 reg add {subkey} /f /v DisplayIcon /t REG_SZ /d \"{display_icon}\"
-reg add {subkey} /f /v DisplayName /t REG_SZ /d \"{app_name}\"
+reg add {subkey} /f /v DisplayName /t REG_SZ /d \"{display_name}\"
 reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v Version /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v BuildDate /t REG_SZ /d \"{build_date}\"
 reg add {subkey} /f /v InstallLocation /t REG_SZ /d \"{path}\"
-reg add {subkey} /f /v Publisher /t REG_SZ /d \"{app_name}\"
+reg add {subkey} /f /v Publisher /t REG_SZ /d \"{display_name}\"
 reg add {subkey} /f /v VersionMajor /t REG_DWORD /d {version_major}
 reg add {subkey} /f /v VersionMinor /t REG_DWORD /d {version_minor}
 reg add {subkey} /f /v VersionBuild /t REG_DWORD /d {version_build}
@@ -1807,6 +1818,7 @@ copy /Y \"{tmp_path}\\Uninstall {app_name}.lnk\" \"{path}\\\"
         nested_exe = escape_nested_cmd_ampersands(&exe),
         version = crate::VERSION.replace("-", "."),
         build_date = crate::BUILD_DATE,
+        display_name = display_name,
         sleep = if debug { "timeout 300" } else { "" },
         dels = if debug { "" } else { &dels },
         copy_exe = copy_exe_cmd(&src_exe, &exe, &path)?,
@@ -1838,7 +1850,7 @@ pub fn run_before_uninstall() -> ResultType<()> {
 }
 
 fn get_before_uninstall(kill_self: bool) -> ResultType<String> {
-    let app_name = crate::get_app_name();
+    let app_name = crate::platform::installation_name();
     let (_, _, _, exe) = get_install_info();
     let remove_service = service_control_command("remove", &exe, false)?;
     let ext = app_name.to_lowercase();
@@ -1984,6 +1996,9 @@ pub fn add_recent_document(path: &str) {
 }
 
 pub fn is_installed() -> bool {
+    // The MSI stores InstallLocation under the safe install identity. Checking
+    // that path is authoritative; do not infer installation from the visible
+    // product name, which may contain spaces.
     let (_, _, _, exe) = get_install_info();
     std::fs::metadata(exe).is_ok()
 }
@@ -2323,8 +2338,9 @@ pub fn create_shortcut(id: &str) -> ResultType<()> {
     // https://github.com/rustdesk/rustdesk/issues/13735
     // Replace ':' with '_' for filename since ':' is not allowed in Windows filenames
     // https://github.com/rustdesk/hbb_common/blob/8b0e25867375ba9e6bff548acf44fe6d6ffa7c0e/src/config.rs#L1384
-    let filename = id.replace(':', "_");
+    let filename = format!("{} - {}", crate::get_app_name(), id.replace(':', "_"));
     let shortcut_icon_location = get_shortcut_icon_location("", &exe);
+    let app_name = crate::get_app_name();
     let shortcut = write_vbs(
         format!(
             "
@@ -2333,11 +2349,13 @@ strDesktop = oWS.SpecialFolders(\"Desktop\")
 Set objFSO = CreateObject(\"Scripting.FileSystemObject\")
 sLinkFile = objFSO.BuildPath(strDesktop, \"{filename}.lnk\")
 Set oLink = oWS.CreateShortcut(sLinkFile)
-    oLink.TargetPath = \"{exe}\"
-    oLink.Arguments = \"--connect {id}\"
+    oLink.TargetPath = "{exe}"
+    oLink.Arguments = "--connect {id}"
+    oLink.Description = "{app_name}"
     {shortcut_icon_location}
 oLink.Save
-        "
+        ",
+            app_name = app_name,
         ),
         "connect_shortcut",
     )?
@@ -3310,7 +3328,7 @@ pub fn try_lock_tray_single_instance() -> bool {
     };
     // `Local\` is the per session namespace, so the name is scoped to this
     // session already and cannot be squatted by another user.
-    let name = wide_string(&format!("Local\\{}_tray", crate::get_app_name()));
+    let name = wide_string(&format!("Local\\{}_tray", crate::platform::installation_name()));
     unsafe {
         // A successful `CreateMutexW` doesn't clear the last error, clear it to
         // reliably detect `ERROR_ALREADY_EXISTS`.
@@ -3377,7 +3395,7 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     taskkill /F /IM {broker_exe}
     taskkill /F /IM {app_name}.exe{filter}
     ",
-        app_name = crate::get_app_name(),
+        app_name = crate::platform::installation_name(),
         broker_exe = WIN_TOPMOST_INJECTED_PROCESS_EXE,
     );
     if let Err(err) = run_cmds(cmds, false, "uninstall") {
@@ -3390,7 +3408,7 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
 }
 
 fn get_install_service_commands(path: &str, exe: &str) -> ResultType<InstallCommands> {
-    let app_name = crate::get_app_name();
+    let app_name = crate::platform::installation_name();
     for value in [path, exe] {
         validate_install_value(value)?;
     }
@@ -4014,7 +4032,7 @@ pub fn handle_service_control() -> Option<std::process::ExitCode> {
 }
 
 fn service_control_command(operation: &str, exe: &str, installed_now: bool) -> ResultType<String> {
-    let app_name = crate::get_app_name();
+    let app_name = crate::platform::installation_name();
     let is_create = matches!(operation, "create-service" | "create-service-with-rollback");
     let legacy = match operation {
         "create-service" | "create-service-with-rollback" => get_create_service(exe),
@@ -4067,7 +4085,7 @@ sc start {app_name}
 sc stop {app_name}
 sc delete {app_name}
 ",
-    app_name = crate::get_app_name(),
+    app_name = crate::platform::installation_name(),
 )
 }
 
@@ -4079,14 +4097,14 @@ fn get_create_service(exe: &str) -> String {
     if stop {
         format!("
 if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\"
-", app_name = crate::get_app_name())
+", app_name = crate::platform::installation_name())
     } else {
         let exe = escape_nested_cmd_ampersands(exe);
         format!("
 sc create {app_name} binpath= \"\\\"{exe}\\\" --service\" start= auto DisplayName= \"{app_name} Service\"
 sc start {app_name}
 ",
-    app_name = crate::get_app_name())
+    app_name = crate::platform::installation_name())
     }
 }
 
@@ -4296,7 +4314,7 @@ fn get_uninstall_amyuni_idd() -> String {
 
 #[inline]
 pub fn is_self_service_running() -> bool {
-    is_service_running(&crate::get_app_name())
+    is_service_running(&crate::platform::installation_name())
 }
 
 pub fn is_service_running(service_name: &str) -> bool {
@@ -4319,7 +4337,7 @@ pub fn is_x64() -> bool {
 pub fn try_kill_rustdesk_main_window_process() -> ResultType<()> {
     // Kill rustdesk.exe without extra arg, should only be called by --server
     // We can find the exact process which occupies the ipc, see more from https://github.com/winsiderss/systeminformer
-    let app_name = crate::get_app_name().to_lowercase();
+    let app_name = crate::platform::installation_name();
     log::info!("try kill main window process");
     use hbb_common::sysinfo::System;
     let mut sys = System::new();

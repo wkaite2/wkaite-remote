@@ -1,7 +1,7 @@
-# WKAite Remote 1.5.1.4 正式发布
+# wkaite todesk 1.5.1.4 正式发布
 
 - 固定下载页：http://220.154.11.66:21120/
-- GitHub 发布页：https://github.com/wkaite2/wkaite-remote/releases/tag/wkaite-v1.5.1.4
+- 发布说明：https://github.com/wkaite2/wkaite-remote/releases/tag/wkaite-v1.5.1.4
 - 源码：https://github.com/wkaite2/wkaite-remote/tree/wkaite-v1.5.1.4
 - 校验文件：http://220.154.11.66:21120/SHA256SUMS
 
@@ -9,11 +9,11 @@
 
 | 平台 | 用途 | 文件 |
 |---|---|---|
-| Windows 10/11 x64 | 推荐安装 | `rustdesk-1.5.1-x86_64.msi` |
-| Windows 10/11 x64 | 便携 EXE | `rustdesk-1.5.1-x86_64.exe` |
-| Windows ARM64 | 推荐安装 | `rustdesk-1.5.1-aarch64.msi` |
-| Windows ARM64 | 便携 EXE | `rustdesk-1.5.1-aarch64.exe` |
-| Ubuntu 22.04 x64 | 推荐离线 DEB | `WKAite-Remote-1.5.1.4-ubuntu-x86_64-offline.deb` |
+| Windows 10/11 x64 | 推荐安装 | `wkaite-todesk-1.5.1-x86_64.msi` |
+| Windows 10/11 x64 | 便携 EXE | `wkaite-todesk-1.5.1-x86_64.exe` |
+| Windows ARM64 | 推荐安装 | `wkaite-todesk-1.5.1-aarch64.msi` |
+| Windows ARM64 | 便携 EXE | `wkaite-todesk-1.5.1-aarch64.exe` |
+| Ubuntu 22.04 x64 | 推荐离线 DEB | `wkaite-todesk-1.5.1.4-ubuntu-x86_64-offline.deb` |
 | Ubuntu/Debian x64 | 标准 DEB | `rustdesk-1.5.1-x86_64.deb` |
 | Ubuntu/Debian arm64 | DEB | `rustdesk-1.5.1-aarch64.deb` |
 | Linux x64 | 免安装 | `rustdesk-1.5.1-x86_64.AppImage` |
@@ -35,17 +35,17 @@
 推荐下载离线 DEB 后安装：
 
 ```bash
-sudo dpkg -i WKAite-Remote-1.5.1.4-ubuntu-x86_64-offline.deb
+sudo dpkg -i wkaite-todesk-1.5.1.4-ubuntu-x86_64-offline.deb
 sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 sudo update-desktop-database /usr/share/applications 2>/dev/null || true
 ```
 
-也可以使用 `sudo apt install -y ./WKAite-Remote-1.5.1.4-ubuntu-x86_64-offline.deb`。离线包已包含 `libxdo.so.3`，不依赖 Ubuntu 软件源。
+也可以使用 `sudo apt install -y ./wkaite-todesk-1.5.1.4-ubuntu-x86_64-offline.deb`。离线包已包含 `libxdo.so.3`，不依赖 Ubuntu 软件源。
 
 ## 已锁定配置
 
 ```text
-产品名称: WKAite Remote
+产品名称: wkaite todesk
 Android 包名: com.wkaite.remote
 ID/中继服务器: 220.154.11.66
 端口: 21116 / 21117
@@ -56,7 +56,8 @@ ID/中继服务器: 220.154.11.66
 
 ## 验证重点
 
-- Windows、Linux、macOS、Android 由同一标签的 GitHub Actions 构建。
+- Windows、Linux、macOS、Android 由同一标签的 GitHub Actions 构建；Windows 可单独通过 `wkaite todesk Windows release` 在 `windows-2022` 上构建。
+- Windows 快捷方式使用 `wkaite todesk` 品牌名；升级安装会清理旧 `RustDesk` 快捷方式。
 - Android APK 使用固定发布密钥签名，可覆盖升级。
 - Ubuntu 离线包内置键鼠控制所需的 `libxdo.so.3`，并移除对 `libxdo3 | libxdo4` 的安装时依赖。
 - Linux 桌面入口使用新版封面绝对图标路径，避免旧 `rustdesk.svg` 覆盖。
@@ -71,7 +72,7 @@ Windows 尚未配置商用 Authenticode 证书，可能出现 SmartScreen 提示
 - 自建下载服务器共校验 23 个文件，下载页 20 个链接全部返回 HTTP 200。
 - 下载服务已改为线程化静态服务；大文件持续下载期间，6 路并发页面请求均约 0.05 秒返回，`Range` 请求正确返回 HTTP 206。
 - 自建服务器实测持续上行约 0.4–0.6 MB/s，属于服务器链路带宽限制。下载页新增 GitHub CDN 高速线路和自建服务器备用线路，并自动检测可用性。
-- Android 通用 APK 的签名证书为 `CN=WKAite Remote`，4096 位 RSA，有效期至 2054 年。
+- Android 通用 APK 的签名证书为 `CN=wkaite todesk`，4096 位 RSA，有效期至 2054 年。
 - Ubuntu 离线包为 `1.5.1.4`，APT 依赖模拟只需安装 `rustdesk`，包内 `libxdo.so.3` 和新版封面均已确认。
 
 ## 凭据

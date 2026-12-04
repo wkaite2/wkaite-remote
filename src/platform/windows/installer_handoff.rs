@@ -98,7 +98,7 @@ fn protected_install_parameters(
 }
 
 pub(super) fn run_cmds(cmds: impl Into<InstallCommands>, show: bool, tip: &str) -> ResultType<()> {
-    validate_install_app_name(&crate::get_app_name())?;
+    validate_install_app_name(&crate::platform::installation_name())?;
     let path = directory::path()?.with_extension("bat");
     let directory = path.with_extension("bat.dir");
     let mut script = write_install_script(cmds.into(), &path)?;

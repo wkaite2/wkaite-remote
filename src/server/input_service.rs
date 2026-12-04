@@ -770,6 +770,9 @@ pub async fn setup_uinput(minx: i32, maxx: i32, miny: i32, maxy: i32) -> ResultT
     // One lock for both, so there is no window where the keyboard is custom and the mouse is not.
     en.set_custom_keyboard(Box::new(keyboard));
     en.set_custom_mouse(Box::new(mouse));
+    if !en.has_custom_input() {
+        bail!("uinput input backend did not install both keyboard and mouse devices");
+    }
     Ok(())
 }
 

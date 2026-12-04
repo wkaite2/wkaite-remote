@@ -1,0 +1,95 @@
+name: wkaite todesk Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: GitHub release tag to receive the MSI and portable EXE
+        required: true
+        default: wkaite-v1.5.1.4
+        type: string
+      publish-release:
+        description: Publish the verified assets to the GitHub release
+        required: true
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'wkaite-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wkaite-windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify locked Windows identity
+        run: |
+          python3 -m unittest discover -s wkaite/tests -v
+          grep -Fq 'PRODUCT_NAME: &str = "wkaite todesk"' src/build_profile.rs
+          grep -Fq '<String Id="SC_Client" Value="wkaite todesk" />' res/msi/Package/Language/Package.en-us.wxl
+          grep -Fq 'RemoveLegacyShortcuts' res/msi/CustomActions/CustomActions.def
+
+  build:
+    needs: preflight
+    uses: ./.github/workflows/flutter-build.yml
+    permissions:
+      contents: write
+    with:
+      upload-artifact: true
+      upload-tag: ${{ github.event_name == 'workflow_dispatch' && inputs['release-tag'] || github.ref_name }}
+      publish-update-metadata: false
+      windows-only: true
+      publish-release: false
+    secrets: inherit
+
+  finalize:
+    needs: build
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs['release-tag'] || github.ref_name }}
+      PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs['publish-release'] || true }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Windows packages
+        uses: actions/download-artifact@v4
+        with:
+          name: wkaite-todesk-windows-release-x86_64
+          path: release
+      - name: Verify Windows package names and checksums
+        run: |
+          test "$(find release -maxdepth 1 -type f -name 'wkaite-todesk-*-x86_64.msi' | wc -l)" -eq 1
+          test "$(find release -maxdepth 1 -type f -name 'wkaite-todesk-*-x86_64.exe' | wc -l)" -eq 1
+          if find release -maxdepth 1 -type f -name '*rustdesk*' | grep -q .; then
+            echo '::error::A RustDesk-named Windows package was produced.'
+            exit 1
+          fi
+          (cd release && sha256sum wkaite-todesk-*.msi wkaite-todesk-*.exe > SHA256SUMS)
+      - name: Validate PE branding without Windows tools
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          exe = next(Path('release').glob('wkaite-todesk-*-x86_64.exe'))
+          data = exe.read_bytes()
+          brands = set(re.findall(rb'wkaite todesk', data, re.I))
+          if not brands:
+              raise SystemExit('wkaite todesk branding missing from portable EXE')
+          PY
+      - name: Upload Windows packages and checksums
+        if: env.PUBLISH_RELEASE == 'true'
+        run: |
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" --draft --title "${RELEASE_TAG}" --notes "wkaite todesk Windows build"
+          fi
+          gh release upload "${RELEASE_TAG}" release/wkaite-todesk-*.msi release/wkaite-todesk-*.exe release/SHA256SUMS --clobber

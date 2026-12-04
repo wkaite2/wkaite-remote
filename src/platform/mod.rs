@@ -63,6 +63,38 @@ fn validate_install_app_name(app_name: &str) -> ResultType<()> {
     Ok(())
 }
 
+/// Command/executable/service-safe identity for installers and privileged scripts.
+///
+/// The user-facing product name may contain spaces, but Windows executable names,
+/// service names and command interpolation must remain a single ASCII token.
+#[cfg(windows)]
+pub fn installation_name() -> String {
+    let app_name = crate::get_app_name();
+    // The Windows installer uses one stable identity for the executable, service,
+    // install folder and registry keys. Keep the visible product name separate.
+    if app_name.eq_ignore_ascii_case("RustDesk") {
+        "rustdesk".to_owned()
+    } else {
+        app_name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c.to_ascii_lowercase()
+                } else {
+                    '-'
+                }
+            })
+            .collect::<String>()
+            .trim_matches('-')
+            .to_owned()
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn installation_name() -> String {
+    crate::get_app_name()
+}
+
 #[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
 pub const SERVICE_INTERVAL: u64 = 300;
 

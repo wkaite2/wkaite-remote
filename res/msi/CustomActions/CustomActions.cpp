@@ -175,6 +175,75 @@ BOOL DeleteRuntimeGeneratedFile(LPCWSTR installFolder, LPCWSTR fileName)
 //   4. InstallFiles
 //   5. InstallExecute
 //   6. InstallFinalize
+// Removes only the obsolete shortcut files from short-lived rebrands that used
+// the upstream product name. The replacement shortcuts are installed later in
+// the same MSI transaction.
+UINT __stdcall RemoveLegacyShortcuts(
+    __in MSIHANDLE hInstall)
+{
+    HRESULT hr = S_OK;
+    DWORD er = ERROR_SUCCESS;
+    LPWSTR desktopFolder = NULL;
+    LPWSTR commonDesktopFolder = NULL;
+    LPWSTR programMenuFolder = NULL;
+    LPWSTR commonProgramsFolder = NULL;
+    LPWSTR startupFolder = NULL;
+    LPWSTR commonStartupFolder = NULL;
+
+    hr = WcaInitialize(hInstall, "RemoveLegacyShortcuts");
+    ExitOnFailure(hr, "Failed to initialize");
+
+    hr = WcaGetProperty(L"DesktopFolder", &desktopFolder);
+    ExitOnFailure(hr, "failed to get DesktopFolder");
+    hr = WcaGetProperty(L"CommonDesktopFolder", &commonDesktopFolder);
+    ExitOnFailure(hr, "failed to get CommonDesktopFolder");
+    hr = WcaGetProperty(L"ProgramMenuFolder", &programMenuFolder);
+    ExitOnFailure(hr, "failed to get ProgramMenuFolder");
+    hr = WcaGetProperty(L"CommonProgramsFolder", &commonProgramsFolder);
+    ExitOnFailure(hr, "failed to get CommonProgramsFolder");
+    hr = WcaGetProperty(L"StartupFolder", &startupFolder);
+    ExitOnFailure(hr, "failed to get StartupFolder");
+    hr = WcaGetProperty(L"CommonStartupFolder", &commonStartupFolder);
+    ExitOnFailure(hr, "failed to get CommonStartupFolder");
+
+    // The old MSI put its desktop shortcut directly on the desktop. Remove only
+    // that expected artifact; a user-created shortcut with the same name is not
+    // distinguishable and was owned by the old MSI component.
+    LPCWSTR desktopFolders[] = {desktopFolder, commonDesktopFolder};
+    for (LPCWSTR folder : desktopFolders) {
+        if (folder && folder[0] != L'\0') {
+            DeleteRuntimeGeneratedFile(folder, L"RustDesk.lnk");
+        }
+    }
+
+    // The old MSI used a RustDesk subdirectory below the start menu.
+    LPCWSTR menuFolders[] = {programMenuFolder, commonProgramsFolder};
+    for (LPCWSTR folder : menuFolders) {
+        if (folder && folder[0] != L'\0') {
+            DeleteRuntimeGeneratedFile(folder, L"RustDesk\\RustDesk.lnk");
+            DeleteRuntimeGeneratedFile(folder, L"RustDesk\\Uninstall RustDesk.lnk");
+        }
+    }
+
+    // The old MSI registered a startup shortcut under this exact name.
+    LPCWSTR startupFolders[] = {startupFolder, commonStartupFolder};
+    for (LPCWSTR folder : startupFolders) {
+        if (folder && folder[0] != L'\0') {
+            DeleteRuntimeGeneratedFile(folder, L"RustDesk Tray.lnk");
+        }
+    }
+
+LExit:
+    ReleaseStr(desktopFolder);
+    ReleaseStr(commonDesktopFolder);
+    ReleaseStr(programMenuFolder);
+    ReleaseStr(commonProgramsFolder);
+    ReleaseStr(startupFolder);
+    ReleaseStr(commonStartupFolder);
+    er = SUCCEEDED(hr) ? ERROR_SUCCESS : ERROR_INSTALL_FAILURE;
+    return WcaFinalize(er);
+}
+
 UINT __stdcall RemoveRuntimeGeneratedFiles(
     __in MSIHANDLE hInstall)
 {

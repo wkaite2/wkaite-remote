@@ -1,4 +1,4 @@
-name: WKAite Remote release
+name: wkaite todesk release
 
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
         run: |
           grep -q 'mod build_profile;' src/lib.rs
           grep -q 'crate::build_profile::apply();' src/common.rs
-          grep -q 'PRODUCT_NAME: &str = "WKAite Remote"' src/build_profile.rs
+          grep -q 'PRODUCT_NAME: &str = "wkaite todesk"' src/build_profile.rs
           grep -q 'SERVER_HOST: &str = "220.154.11.66"' src/build_profile.rs
           grep -q 'OPTION_ALLOW_AUTO_UPDATE.into(), "N".into()' src/build_profile.rs
           grep -q 'applicationId "com.wkaite.remote"' flutter/android/app/build.gradle

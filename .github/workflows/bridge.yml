@@ -4,6 +4,10 @@ name: Build flutter-rust-bridge
 
 on:
   workflow_call:
+    inputs:
+      windows-only:
+        type: boolean
+        default: false
 
 env:
   CARGO_EXPAND_VERSION: "1.0.95"
@@ -12,6 +16,7 @@ env:
 
 jobs:
   generate_bridge:
+    if: ${{ !inputs.windows-only || !matrix.job['arm64-only'] }}
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -24,6 +29,7 @@ jobs:
               extra-build-args: "",
               flutter-version: "3.22.3",
               artifact-name: "bridge-artifact",
+              arm64-only: false,
             }
           # Dedicated bridge for the Windows arm64 build (Flutter 3.44); runs in parallel.
           - {
@@ -32,6 +38,7 @@ jobs:
               extra-build-args: "",
               flutter-version: "3.44.8",
               artifact-name: "bridge-artifact-flutter-3.44",
+              arm64-only: true,
             }
     steps:
       - name: Checkout source code

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the WKAite Remote build profile to pinned RustDesk source."""
+"""Apply the wkaite todesk build profile to pinned RustDesk source."""
 
 from __future__ import annotations
 
@@ -73,13 +73,19 @@ use hbb_common::config;
 
 pub const PRODUCT_NAME: &str = {rust_string(profile["product_name"])};
 pub const PACKAGE_ID: &str = {rust_string(profile["package_id"])};
+pub const DISPLAY_NAME: &str = {rust_string(profile["product_name"])};
 pub const UPSTREAM_VERSION: &str = {rust_string(profile["upstream_version"])};
 pub const SERVER_HOST: &str = {rust_string(profile["server_host"])};
 pub const RELAY_HOST: &str = {rust_string(profile["relay_host"])};
 pub const KEY: &str = {rust_string(profile["key"])};
+pub const INPUT_METHODS: &[&str] = &["keyboard", "mouse", "clipboard", "file-transfer"];
+
 
 pub fn apply() {{
     *config::APP_NAME.write().unwrap() = PRODUCT_NAME.to_owned();
+    // Full display branding has a space; executable/service/config identities need a
+    // stable token so paths and process-name checks remain valid on every platform.
+    *config::ORG.write().unwrap() = "wkaite".to_owned();
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = SERVER_HOST.to_owned();
 
     {{
@@ -89,6 +95,9 @@ pub fn apply() {{
         options.insert(keys::OPTION_KEY.into(), KEY.into());
         options.insert(keys::OPTION_ENABLE_CHECK_UPDATE.into(), "N".into());
         options.insert(keys::OPTION_ALLOW_AUTO_UPDATE.into(), "N".into());
+        options.insert(keys::OPTION_ENABLE_KEYBOARD.into(), "Y".into());
+        options.insert(keys::OPTION_ENABLE_CLIPBOARD.into(), "Y".into());
+        options.insert(keys::OPTION_ENABLE_FILE_TRANSFER.into(), "Y".into());
     }}
 
     {{
@@ -135,9 +144,19 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
             f'android:label="{profile["product_name"]}"',
         ),
         (
+            "flutter/android/app/src/main/AndroidManifest.xml",
+            'android:label="RustDesk Input"',
+            f'android:label="{profile["product_name"]} Input"',
+        ),
+        (
             "flutter/android/app/build.gradle",
             'applicationId "com.carriez.flutter_hbb"',
             f'applicationId "{profile["package_id"]}"',
+        ),
+        (
+            "flutter/android/app/src/main/res/values/strings.xml",
+            '<string name="app_name">RustDesk</string>',
+            f'<string name="app_name">{profile["product_name"]}</string>',
         ),
         (
             "flutter/macos/Runner/Configs/AppInfo.xcconfig",
@@ -145,21 +164,32 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
             f'PRODUCT_BUNDLE_IDENTIFIER = {profile["package_id"]}',
         ),
         (
-            "flutter/windows/runner/Runner.rc",
-            'VALUE "ProductName", "RustDesk" "\\0"',
-            f'VALUE "ProductName", "{profile["product_name"]}" "\\0"',
+            "flutter/macos/Runner/Configs/AppInfo.xcconfig",
+            "PRODUCT_NAME = RustDesk",
+            f'PRODUCT_NAME = {profile["product_name"]}',
         ),
+        ("flutter/linux/CMakeLists.txt", 'set(BINARY_NAME "rustdesk")',
+         'set(BINARY_NAME "wkaite-todesk")'),
+        ("flutter/linux/my_application.cc", '"rustdesk"', '"wkaite todesk"'),
+        ("res/rustdesk.desktop", "Exec=rustdesk %u", "Exec=wkaite-todesk %u"),
+        ("res/rustdesk-link.desktop", "Exec=rustdesk %u", "Exec=wkaite-todesk %u"),
+        ("res/rustdesk-link.desktop", "TryExec=rustdesk", "TryExec=wkaite-todesk"),
+        ("res/rustdesk.desktop", "StartupWMClass=rustdesk", "StartupWMClass=wkaite-todesk"),
+        ("res/rustdesk-link.desktop", "StartupWMClass=rustdesk", "StartupWMClass=wkaite-todesk"),
+        ("res/rustdesk.service", "Description=RustDesk", f'Description={profile["product_name"]}'),
+        ("res/rustdesk.service", "ExecStart=/usr/bin/rustdesk --service", "ExecStart=/usr/bin/wkaite-todesk --service"),
+        ("res/rustdesk.service", 'pkill -f "rustdesk --"', 'pkill -f "wkaite-todesk --"'),
         ("res/rustdesk.desktop", "Name=RustDesk", f'Name={profile["product_name"]}'),
         ("res/rustdesk-link.desktop", "Name=RustDesk", f'Name={profile["product_name"]}'),
         (
             "res/rustdesk.desktop",
             "Icon=rustdesk",
-            "Icon=/usr/share/icons/hicolor/256x256/apps/rustdesk.png",
+            "Icon=/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png",
         ),
         (
             "res/rustdesk-link.desktop",
             "Icon=rustdesk",
-            "Icon=/usr/share/icons/hicolor/256x256/apps/rustdesk.png",
+            "Icon=/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png",
         ),
     )
     for relative, old, new in replacements:
@@ -171,6 +201,26 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
         if updated != original:
             branding_updates.append((path, updated, original))
     lib = inject_once(lib, LIB_ANCHOR, "mod build_profile;", f"mod build_profile;\n{LIB_ANCHOR}")
+    runner_rc = root / "flutter/windows/runner/Runner.rc"
+    if runner_rc.is_file():
+        original = runner_rc.read_text(encoding="utf-8")
+        updated = original
+        # Match the complete line so the embedded NUL marker is preserved exactly.
+        values = {
+            "ProductName": profile["product_name"],
+            "FileDescription": f'{profile["product_name"]} Remote Desktop',
+            "InternalName": profile["product_name"],
+            "OriginalFilename": f'{profile["product_name"]}.exe',
+        }
+        for key, value in values.items():
+            updated = re.sub(
+                rf'^(\s*VALUE "{re.escape(key)}", ").*?(" "\\0"\s*)$',
+                rf'\g<1>{value}\g<2>',
+                updated,
+                flags=re.M,
+            )
+        if updated != original:
+            branding_updates.append((runner_rc, updated, original))
     common = inject_once(
         common,
         COMMON_ANCHOR,

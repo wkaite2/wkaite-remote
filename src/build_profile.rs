@@ -2,15 +2,21 @@
 use base::config::keys;
 use hbb_common::config;
 
-pub const PRODUCT_NAME: &str = "WKAite Remote";
+pub const PRODUCT_NAME: &str = "wkaite todesk";
 pub const PACKAGE_ID: &str = "com.wkaite.remote";
+pub const DISPLAY_NAME: &str = "wkaite todesk";
 pub const UPSTREAM_VERSION: &str = "1.5.1";
 pub const SERVER_HOST: &str = "220.154.11.66";
 pub const RELAY_HOST: &str = "220.154.11.66";
 pub const KEY: &str = "Bs0Kogt1I6aQfDvZFyqu3ZF7ZdRDW0evNRGO0DPX3hQ=";
+pub const INPUT_METHODS: &[&str] = &["keyboard", "mouse", "clipboard", "file-transfer"];
+
 
 pub fn apply() {
     *config::APP_NAME.write().unwrap() = PRODUCT_NAME.to_owned();
+    // Full display branding has a space; executable/service/config identities need a
+    // stable token so paths and process-name checks remain valid on every platform.
+    *config::ORG.write().unwrap() = "wkaite".to_owned();
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = SERVER_HOST.to_owned();
 
     {
@@ -20,11 +26,19 @@ pub fn apply() {
         options.insert(keys::OPTION_KEY.into(), KEY.into());
         options.insert(keys::OPTION_ENABLE_CHECK_UPDATE.into(), "N".into());
         options.insert(keys::OPTION_ALLOW_AUTO_UPDATE.into(), "N".into());
+        options.insert(keys::OPTION_ENABLE_KEYBOARD.into(), "Y".into());
+        options.insert(keys::OPTION_ENABLE_CLIPBOARD.into(), "Y".into());
+        options.insert(keys::OPTION_ENABLE_FILE_TRANSFER.into(), "Y".into());
     }
 
     {
         let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
         builtin.insert(keys::OPTION_REGISTER_DEVICE.into(), "N".into());
         builtin.insert(keys::OPTION_HIDE_SERVER_SETTINGS.into(), "Y".into());
+        builtin.insert(keys::OPTION_ENABLE_KEYBOARD.into(), "Y".into());
+        builtin.insert(keys::OPTION_ENABLE_CLIPBOARD.into(), "Y".into());
+        builtin.insert(keys::OPTION_ENABLE_FILE_TRANSFER.into(), "Y".into());
+        builtin.insert(keys::OPTION_REMOVE_PRESET_PASSWORD_WARNING.into(), "Y".into());
+        builtin.insert("hide-powered-by-me".into(), "Y".into());
     }
 }

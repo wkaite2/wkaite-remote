@@ -3,6 +3,7 @@ LIBRARY "CustomActions"
 EXPORTS
     CustomActionHello
     RemoveRuntimeGeneratedFiles
+    RemoveLegacyShortcuts
     TerminateProcesses
     AddFirewallRules
     SetPropertyIsServiceRunning
