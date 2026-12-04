@@ -2347,18 +2347,19 @@ pub fn create_shortcut(id: &str) -> ResultType<()> {
 Set oWS = WScript.CreateObject(\"WScript.Shell\")
 strDesktop = oWS.SpecialFolders(\"Desktop\")
 Set objFSO = CreateObject(\"Scripting.FileSystemObject\")
-sLinkFile = objFSO.BuildPath(strDesktop, \"{filename}.lnk\")
+sLinkFile = objFSO.BuildPath(strDesktop, \"{filename_placeholder}.lnk\")
 Set oLink = oWS.CreateShortcut(sLinkFile)
-    oLink.TargetPath = "{exe}"
-    oLink.Arguments = "--connect {id}"
-    oLink.Description = "{app_name}"
-    {shortcut_icon_location}
+    oLink.TargetPath = "{exe_placeholder}"
+    oLink.Arguments = "--connect {id_placeholder}"
+    oLink.Description = "{app_name_placeholder}"
+    {shortcut_icon_location_placeholder}
 oLink.Save
         ",
-            app_name = app_name,
-            exe = exe,
-            id = id,
-            shortcut_icon_location = shortcut_icon_location,
+            app_name_placeholder = app_name,
+            exe_placeholder = exe,
+            id_placeholder = id,
+            filename_placeholder = filename,
+            shortcut_icon_location_placeholder = shortcut_icon_location,
         ),
         "connect_shortcut",
     )?
