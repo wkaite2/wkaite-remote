@@ -165,6 +165,26 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
             "PRODUCT_NAME = RustDesk",
             f'PRODUCT_NAME = {profile["product_name"]}',
         ),
+        (
+            "libs/portable/Cargo.toml",
+            'description = "RustDesk Remote Desktop"',
+            'description = "wkaite todesk Remote Desktop"',
+        ),
+        (
+            "libs/portable/Cargo.toml",
+            'ProductName = "RustDesk"',
+            'ProductName = "wkaite todesk"',
+        ),
+        (
+            "libs/portable/Cargo.toml",
+            'OriginalFilename = "rustdesk.exe"',
+            'OriginalFilename = "wkaite-todesk.exe"',
+        ),
+        (
+            "libs/portable/Cargo.toml",
+            'FileDescription = "RustDesk Remote Desktop"',
+            'FileDescription = "wkaite todesk Remote Desktop"',
+        ),
         ("flutter/linux/CMakeLists.txt", 'set(BINARY_NAME "rustdesk")',
          'set(BINARY_NAME "wkaite-todesk")'),
         ("flutter/linux/my_application.cc", '"rustdesk"', '"wkaite todesk"'),

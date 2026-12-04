@@ -48,6 +48,10 @@ class CommittedProfileTests(unittest.TestCase):
             '("powered_by_me", "由 RustDesk 提供支持")',
             (ROOT / "src/lang/cn.rs").read_text(encoding="utf-8"),
         )
+        portable = (ROOT / "libs/portable/Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('ProductName = "wkaite todesk"', portable)
+        self.assertIn('OriginalFilename = "wkaite-todesk.exe"', portable)
+        self.assertNotIn('FileDescription = "RustDesk Remote Desktop"', portable)
 
     def test_windows_upgrade_identity_and_legacy_cleanup(self):
         preprocess = (ROOT / "res/msi/preprocess.py").read_text(encoding="utf-8")
