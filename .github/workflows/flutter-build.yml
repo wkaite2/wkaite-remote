@@ -18,6 +18,9 @@ on:
       publish-release:
         type: boolean
         default: true
+      linux-only:
+        type: boolean
+        default: false
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
 # variables from this workflow!
@@ -101,7 +104,7 @@ jobs:
         run: python res/update/generate_update_metadata.py check-key
 
   generate-sbom:
-    if: ${{ !inputs.windows-only }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only }}
     needs: [validate-update-metadata-keys]
     runs-on: ubuntu-latest
 
@@ -136,6 +139,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
 
   build-RustDeskTempTopMostWindow:
+    if: ${{ !inputs.linux-only }}
     needs: [validate-update-metadata-keys]
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     strategy:
@@ -157,7 +161,7 @@ jobs:
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     # The reusable bridge job is skipped in a Windows-only release; the Windows
     # runner generates the bridge itself with its bundled Flutter toolchain.
-    if: ${{ always() && needs.build-RustDeskTempTopMostWindow.result == 'success' && (inputs.windows-only || needs.generate-bridge.result == 'success') }}
+    if: ${{ !inputs.linux-only && always() && needs.build-RustDeskTempTopMostWindow.result == 'success' && (inputs.windows-only || needs.generate-bridge.result == 'success') }}
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -948,7 +952,7 @@ jobs:
 
 
   build-for-macOS:
-    if: ${{ !inputs.windows-only }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only }}
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -1359,7 +1363,7 @@ jobs:
       - build-for-windows-flutter
       - build-for-windows-sciter
     runs-on: ubuntu-latest
-    if: ${{ !inputs.windows-only && inputs.upload-artifact }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only && inputs.upload-artifact }}
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -1440,7 +1444,7 @@ jobs:
           files: wkaite-todesk-${{ env.VERSION }}-unsigned.tar.gz
 
   build-rustdesk-android:
-    if: ${{ !inputs.windows-only }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only }}
     needs: [generate-bridge]
     name: build rustdesk android apk ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
@@ -1736,7 +1740,7 @@ jobs:
   build-rustdesk-android-universal:
     needs: [build-rustdesk-android]
     name: build rustdesk android universal apk
-    if: ${{ !inputs.windows-only && inputs.upload-artifact }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only && inputs.upload-artifact }}
     runs-on: ubuntu-24.04
     env:
       reltype: release
@@ -1927,23 +1931,7 @@ jobs:
       fail-fast: false
       matrix:
         # use a high level qemu-user-static
-        job:
-          - {
-              arch: x86_64,
-              target: x86_64-unknown-linux-gnu,
-              distro: ubuntu18.04,
-              on: ubuntu-22.04,
-              deb_arch: amd64,
-              vcpkg-triplet: x64-linux,
-            }
-          - {
-              arch: aarch64,
-              target: aarch64-unknown-linux-gnu,
-              distro: ubuntu18.04,
-              on: ubuntu-22.04-arm,
-              deb_arch: arm64,
-              vcpkg-triplet: arm64-linux,
-            }
+        job: ${{ fromJSON(inputs.linux-only && '[{"arch":"x86_64","target":"x86_64-unknown-linux-gnu","distro":"ubuntu18.04","on":"ubuntu-22.04","deb_arch":"amd64","vcpkg-triplet":"x64-linux"}]' || '[{"arch":"x86_64","target":"x86_64-unknown-linux-gnu","distro":"ubuntu18.04","on":"ubuntu-22.04","deb_arch":"amd64","vcpkg-triplet":"x64-linux"},{"arch":"aarch64","target":"aarch64-unknown-linux-gnu","distro":"ubuntu18.04","on":"ubuntu-22.04-arm","deb_arch":"arm64","vcpkg-triplet":"arm64-linux"}]') }}
     steps:
       - name: Export GitHub Actions cache environment variables
         uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
@@ -2193,6 +2181,10 @@ jobs:
               mv "$name" "wkaite-todesk-${name#rustdesk-}"
             done
 
+            if [[ "${{ inputs.linux-only }}" == "true" ]]; then
+              exit 0
+            fi
+
             # rpm package
             echo -e "start packaging fedora package"
             pushd /workspace
@@ -2245,6 +2237,27 @@ jobs:
         with:
           name: wkaite-todesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
           path: wkaite-todesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+
+      - name: Verify Linux package layout
+        if: inputs.linux-only && env.UPLOAD_ARTIFACT == 'true'
+        run: |
+          package="wkaite-todesk-${VERSION}-${{ matrix.job.arch }}.deb"
+          test "$(dpkg-deb -f "$package" Package)" = "wkaite-todesk"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          dpkg-deb -x "$package" "$tmp"
+          test -x "$tmp/usr/share/wkaite-todesk/wkaite-todesk"
+          test -f "$tmp/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service"
+          test -f "$tmp/usr/share/applications/wkaite-todesk.desktop"
+          ! grep -q '/usr/share/rustdesk' "$tmp/usr/lib/systemd/system/wkaite-todesk.service"
+
+      - name: Upload Linux release package
+        if: inputs.linux-only && env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: wkaite-todesk-linux-release-${{ matrix.job.arch }}
+          path: wkaite-todesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+          if-no-files-found: error
 
       # only x86_64 for arch since we can not find newest arm64 docker image to build
       # old arch image does not make sense for arch since it is "arch" which always update to date
@@ -2846,7 +2859,7 @@ jobs:
     name: Build appimage ${{ matrix.job.target }}
     needs: [build-rustdesk-linux]
     runs-on: ubuntu-22.04
-    if: ${{ !inputs.windows-only && inputs.upload-artifact }}
+    if: ${{ !inputs.windows-only && !inputs.linux-only && inputs.upload-artifact }}
     strategy:
       fail-fast: false
       matrix:

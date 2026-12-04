@@ -53,6 +53,18 @@ class CommittedProfileTests(unittest.TestCase):
         self.assertIn('OriginalFilename = "wkaite-todesk.exe"', portable)
         self.assertNotIn('FileDescription = "RustDesk Remote Desktop"', portable)
 
+    def test_linux_package_layout_is_branded(self):
+        build = (ROOT / "build.py").read_text(encoding="utf-8")
+        self.assertIn("Package: wkaite-todesk", build)
+        self.assertIn("tmpdeb/usr/share/wkaite-todesk", build)
+        service = (ROOT / "res/rustdesk.service").read_text(encoding="utf-8")
+        self.assertIn("ExecStart=/usr/bin/wkaite-todesk --service", service)
+        postinst = (ROOT / "res/DEBIAN/postinst").read_text(encoding="utf-8")
+        self.assertIn("/usr/share/wkaite-todesk/wkaite-todesk", postinst)
+        desktop = (ROOT / "res/rustdesk.desktop").read_text(encoding="utf-8")
+        self.assertIn("Name=wkaite todesk", desktop)
+        self.assertIn("Exec=wkaite-todesk %u", desktop)
+
     def test_windows_upgrade_identity_and_legacy_cleanup(self):
         preprocess = (ROOT / "res/msi/preprocess.py").read_text(encoding="utf-8")
         self.assertIn('default="RustDesk"', preprocess)

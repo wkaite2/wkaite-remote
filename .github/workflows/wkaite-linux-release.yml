@@ -1,0 +1,88 @@
+name: wkaite todesk Linux release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: GitHub release tag for the Linux package
+        required: true
+        default: wkaite-v1.5.1.4
+        type: string
+      publish-release:
+        description: Publish the verified package to the GitHub release
+        required: true
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'wkaite-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wkaite-linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify locked Linux identity
+        run: |
+          python3 -m unittest discover -s wkaite/tests -v
+          grep -Fq 'Package: wkaite-todesk' build.py
+          grep -Fq '/usr/share/wkaite-todesk' build.py
+          grep -Fq '/usr/bin/wkaite-todesk' res/DEBIAN/postinst
+          grep -Fq 'Exec=wkaite-todesk %u' res/rustdesk.desktop
+
+  build:
+    needs: preflight
+    uses: ./.github/workflows/flutter-build.yml
+    permissions:
+      contents: write
+    with:
+      upload-artifact: true
+      upload-tag: ${{ github.event_name == 'workflow_dispatch' && inputs['release-tag'] || github.ref_name }}
+      publish-update-metadata: false
+      linux-only: true
+      publish-release: false
+    secrets: inherit
+
+  finalize:
+    needs: build
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs['release-tag'] || github.ref_name }}
+      PUBLISH_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs['publish-release'] || true }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: wkaite-todesk-linux-release-x86_64
+          path: release
+      - name: Verify package layout
+        run: |
+          test "$(find release -maxdepth 1 -type f -name 'wkaite-todesk-*-x86_64.deb' | wc -l)" -eq 1
+          test "$(dpkg-deb -f release/wkaite-todesk-*-x86_64.deb Package)" = "wkaite-todesk"
+          test -x /usr/bin/dpkg-deb
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          dpkg-deb -x release/wkaite-todesk-*-x86_64.deb "$tmp"
+          test -x "$tmp/usr/share/wkaite-todesk/wkaite-todesk"
+          test -f "$tmp/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service"
+          test -f "$tmp/usr/share/applications/wkaite-todesk.desktop"
+          (cd release && sha256sum wkaite-todesk-*-x86_64.deb > SHA256SUMS)
+      - name: Upload Linux package and checksums
+        if: env.PUBLISH_RELEASE == 'true'
+        run: |
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" --draft --title "${RELEASE_TAG}" --notes "wkaite todesk Linux build"
+          fi
+          gh release upload "${RELEASE_TAG}" release/wkaite-todesk-*-x86_64.deb release/SHA256SUMS --clobber
