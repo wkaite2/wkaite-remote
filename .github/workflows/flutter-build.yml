@@ -305,6 +305,13 @@ jobs:
         with:
           prefix-key: ${{ matrix.job.os }}
 
+      - name: Smoke-check Windows-only Rust crate
+        if: ${{ inputs.windows-only }}
+        shell: bash
+        run: |
+          FEATURES=$(python3 ./build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }} --print-features)
+          cargo check --locked --lib --features "$FEATURES"
+
       - name: Setup vcpkg with Github Actions binary cache
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
         with:
