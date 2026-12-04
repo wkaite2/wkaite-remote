@@ -2350,7 +2350,7 @@ Set objFSO = CreateObject(\"Scripting.FileSystemObject\")
 sLinkFile = objFSO.BuildPath(strDesktop, \"{filename_placeholder}.lnk\")
 Set oLink = oWS.CreateShortcut(sLinkFile)
     oLink.TargetPath = \"{exe_placeholder}\"
-    oLink.Arguments = "--connect {id_placeholder}"
+    oLink.Arguments = \"--connect {id_placeholder}\"
     oLink.Description = \"{app_name_placeholder}\"
     {shortcut_icon_location_placeholder}
 oLink.Save
