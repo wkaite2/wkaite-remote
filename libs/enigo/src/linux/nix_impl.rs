@@ -49,6 +49,16 @@ impl Enigo {
         self.is_x11 = is_x11;
     }
 
+    /// Whether the native X11 backend can accept input.
+    pub fn x11_backend_available(&self) -> bool {
+        !self.is_x11 || self.xdo.is_available()
+    }
+
+    /// Whether a custom keyboard/mouse backend was installed.
+    pub fn has_custom_input(&self) -> bool {
+        self.custom_keyboard.is_some() && self.custom_mouse.is_some()
+    }
+
     /// Clear remapped keycodes
     pub fn tfc_clear_remapped(&mut self) {
         if let Some(tfc) = &mut self.tfc {
@@ -177,7 +187,7 @@ impl MouseControllable for Enigo {
             if let Some(mouse) = &mut self.custom_mouse {
                 mouse.mouse_down(button)
             } else {
-                Ok(())
+                Err("custom mouse backend is unavailable".into())
             }
         }
     }
@@ -269,7 +279,7 @@ impl KeyboardControllable for Enigo {
             if let Some(keyboard) = &mut self.custom_keyboard {
                 keyboard.key_sequence(sequence)
             } else {
-                log::warn!("Enigo::key_sequence: no custom_keyboard set for Wayland!");
+                log::error!("Enigo::key_sequence: no keyboard backend for Wayland");
             }
         }
     }
@@ -286,8 +296,7 @@ impl KeyboardControllable for Enigo {
             if let Some(keyboard) = &mut self.custom_keyboard {
                 keyboard.key_down(key)
             } else {
-                log::warn!("Enigo::key_down: no custom_keyboard set for Wayland!");
-                Ok(())
+                Err("custom keyboard backend is unavailable".into())
             }
         }
     }
@@ -301,7 +310,7 @@ impl KeyboardControllable for Enigo {
             if let Some(keyboard) = &mut self.custom_keyboard {
                 keyboard.key_up(key)
             } else {
-                log::warn!("Enigo::key_up: no custom_keyboard set for Wayland!");
+                log::error!("Enigo::key_up: no keyboard backend for Wayland");
             }
         }
     }
@@ -316,7 +325,7 @@ impl KeyboardControllable for Enigo {
             if let Some(keyboard) = &mut self.custom_keyboard {
                 keyboard.key_click(key);
             } else {
-                log::warn!("Enigo::key_click: no custom_keyboard set for Wayland!");
+                log::error!("Enigo::key_click: no keyboard backend for Wayland");
             }
         }
     }
@@ -438,4 +447,55 @@ fn test_custom_mouse_dispatch_follows_is_x11() {
         1,
         "custom mouse was reached on the x11 branch"
     );
+}
+
+#[cfg(test)]
+mod backend_health_tests {
+    use super::*;
+
+    #[test]
+    fn custom_backend_health_tracks_both_devices() {
+        let mut en = Enigo::new();
+        assert!(!en.has_custom_input());
+        struct NoopKeyboard;
+        impl KeyboardControllable for NoopKeyboard {
+            fn as_any(&self) -> &dyn std::any::Any {
+                self
+            }
+            fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
+                self
+            }
+            fn key_sequence(&mut self, _sequence: &str) {}
+            fn key_down(&mut self, _key: Key) -> ResultType {
+                Ok(())
+            }
+            fn key_up(&mut self, _key: Key) {}
+            fn key_click(&mut self, _key: Key) {}
+            fn get_key_state(&mut self, _key: Key) -> bool {
+                false
+            }
+        }
+        struct NoopMouse;
+        impl MouseControllable for NoopMouse {
+            fn as_any(&self) -> &dyn std::any::Any {
+                self
+            }
+            fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
+                self
+            }
+            fn mouse_move_to(&mut self, _x: i32, _y: i32) {}
+            fn mouse_move_relative(&mut self, _x: i32, _y: i32) {}
+            fn mouse_down(&mut self, _button: MouseButton) -> ResultType {
+                Ok(())
+            }
+            fn mouse_up(&mut self, _button: MouseButton) {}
+            fn mouse_click(&mut self, _button: MouseButton) {}
+            fn mouse_scroll_x(&mut self, _length: i32) {}
+            fn mouse_scroll_y(&mut self, _length: i32) {}
+        }
+        en.set_custom_keyboard(Box::new(NoopKeyboard));
+        assert!(!en.has_custom_input());
+        en.set_custom_mouse(Box::new(NoopMouse));
+        assert!(en.has_custom_input());
+    }
 }

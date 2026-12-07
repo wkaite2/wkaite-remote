@@ -115,6 +115,30 @@ impl EnigoXdo {
         self.delay
     }
 
+    /// Whether the X11 backend has a usable display and libxdo context.
+    pub fn is_available(&self) -> bool {
+        !self.xdo.is_null()
+    }
+
+    /// True when `xdo` queued the operation but Xlib could not send it (for example,
+    /// when XTEST is disabled or the display went away).
+    pub fn needs_flush(&self) -> bool {
+        !self.xdo.is_null()
+    }
+
+    /// Push queued X11 requests, then report any Xlib/XTest failure.
+    pub fn flush(&self) -> crate::ResultType {
+        if self.xdo.is_null() {
+            return Err("X11 input backend is unavailable".into());
+        }
+        let result = unsafe { libxdo_sys::xdo_flush(self.xdo as *const _) };
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(format!("xdo flush failed with code {}", result).into())
+        }
+    }
+
     /// Set the delay per keypress in microseconds.
     ///
     /// This is Linux-specific. The value is clamped to `u32::MAX` (approximately
@@ -395,18 +419,22 @@ impl KeyboardControllable for EnigoXdo {
 
     fn key_down(&mut self, key: Key) -> crate::ResultType {
         if self.xdo.is_null() {
-            return Ok(());
+            return Err("X11 input backend is unavailable (libxdo or DISPLAY missing)".into());
         }
         let string = CString::new(&*keysequence(key))?;
-        unsafe {
+        let result = unsafe {
             libxdo_sys::xdo_send_keysequence_window_down(
                 self.xdo as *const _,
                 CURRENTWINDOW,
                 string.as_ptr(),
                 self.delay as libxdo_sys::useconds_t,
-            );
+            )
+        };
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(format!("xdo key down failed for {:?} with code {}", key, result).into())
         }
-        Ok(())
     }
 
     fn key_up(&mut self, key: Key) {
@@ -414,13 +442,16 @@ impl KeyboardControllable for EnigoXdo {
             return;
         }
         if let Ok(string) = CString::new(&*keysequence(key)) {
-            unsafe {
+            let result = unsafe {
                 libxdo_sys::xdo_send_keysequence_window_up(
                     self.xdo as *const _,
                     CURRENTWINDOW,
                     string.as_ptr(),
                     self.delay as libxdo_sys::useconds_t,
-                );
+                )
+            };
+            if result != 0 {
+                log::warn!("xdo key up failed for {:?} with code {}", key, result);
             }
         }
     }

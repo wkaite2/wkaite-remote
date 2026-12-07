@@ -709,7 +709,11 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         input_service::fix_key_down_timeout_loop();
         #[cfg(target_os = "linux")]
         if input_service::wayland_use_uinput() {
-            allow_err!(input_service::setup_uinput(0, 1920, 0, 1080).await);
+            // Without this backend a Wayland/locked-session host can receive video
+            // but silently drop keyboard and mouse input. Fail startup instead of
+            // exposing a half-working remote-control session.
+            input_service::setup_uinput(0, 1920, 0, 1080).await?;
+            log::info!("Wayland uinput keyboard and mouse backends are ready");
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         wait_initial_config_sync().await;

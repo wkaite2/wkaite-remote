@@ -63,6 +63,7 @@ type FnXdoGetWindowLocation =
 type FnXdoGetWindowSize =
     unsafe extern "C" fn(*const xdo_t, Window, *mut c_uint, *mut c_uint) -> c_int;
 type FnXdoGetInputState = unsafe extern "C" fn(*const xdo_t) -> c_uint;
+type FnXdoFlush = unsafe extern "C" fn(*const xdo_t) -> c_int;
 type FnXdoActivateWindow = unsafe extern "C" fn(*const xdo_t, Window) -> c_int;
 type FnXdoWaitForMouseMoveFrom = unsafe extern "C" fn(*const xdo_t, c_int, c_int) -> c_int;
 type FnXdoWaitForMouseMoveTo = unsafe extern "C" fn(*const xdo_t, c_int, c_int) -> c_int;
@@ -94,6 +95,7 @@ struct XdoLib {
     xdo_get_window_location: Option<FnXdoGetWindowLocation>,
     xdo_get_window_size: Option<FnXdoGetWindowSize>,
     xdo_get_input_state: Option<FnXdoGetInputState>,
+    xdo_flush: Option<FnXdoFlush>,
     xdo_activate_window: Option<FnXdoActivateWindow>,
     xdo_wait_for_mouse_move_from: Option<FnXdoWaitForMouseMoveFrom>,
     xdo_wait_for_mouse_move_to: Option<FnXdoWaitForMouseMoveTo>,
@@ -190,6 +192,12 @@ impl XdoLib {
                 .get(b"xdo_get_input_state")
                 .ok()
                 .map(|s: Symbol<FnXdoGetInputState>| *s);
+            // xdo_flush is optional in old distributions; operations that need
+            // it fall back to checking the returned result.
+            let xdo_flush = lib
+                .get(b"xdo_flush")
+                .ok()
+                .map(|s: Symbol<FnXdoFlush>| *s);
             let xdo_activate_window = lib
                 .get(b"xdo_activate_window")
                 .ok()
@@ -234,6 +242,7 @@ impl XdoLib {
                 xdo_get_window_location,
                 xdo_get_window_size,
                 xdo_get_input_state,
+                xdo_flush,
                 xdo_activate_window,
                 xdo_wait_for_mouse_move_from,
                 xdo_wait_for_mouse_move_to,
@@ -454,6 +463,12 @@ pub unsafe extern "C" fn xdo_get_input_state(xdo: *const xdo_t) -> c_uint {
     get_lib()
         .and_then(|lib| lib.xdo_get_input_state)
         .map_or(0, |f| f(xdo))
+}
+
+pub unsafe extern "C" fn xdo_flush(xdo: *const xdo_t) -> c_int {
+    get_lib()
+        .and_then(|lib| lib.xdo_flush)
+        .map_or(1, |f| f(xdo))
 }
 
 pub unsafe extern "C" fn xdo_activate_window(xdo: *const xdo_t, wid: Window) -> c_int {
