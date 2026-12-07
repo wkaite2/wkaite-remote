@@ -8,4 +8,4 @@ Icon=/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png
 Terminal=false
 Type=Application
 StartupNotify=false
-StartupWMClass=wkaite todesk
+StartupWMClass=com.wkaite.remote
