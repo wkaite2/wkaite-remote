@@ -712,7 +712,11 @@ pub async fn start_server(is_server: bool, no_server: bool) {
             // Without this backend a Wayland/locked-session host can receive video
             // but silently drop keyboard and mouse input. Fail startup instead of
             // exposing a half-working remote-control session.
-            input_service::setup_uinput(0, 1920, 0, 1080).await?;
+            if let Err(err) = input_service::setup_uinput(0, 1920, 0, 1080).await {
+                log::error!("Wayland uinput keyboard and mouse backends failed: {err}");
+                crate::common::set_server_running(false);
+                std::process::exit(-1);
+            }
             log::info!("Wayland uinput keyboard and mouse backends are ready");
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
