@@ -105,6 +105,30 @@ static void on_subwindow_created(FlPluginRegistry* registry) {
 
 GtkWidget *find_gl_area(GtkWidget *widget);
 
+// Load the packaged RGBA icon directly. Desktop themes are not guaranteed to
+// have generated a cache for hicolor, so relying only on gtk_icon_theme can
+// leave both the window and task switcher icon empty.
+static gboolean try_set_window_icon_from_bundle(GtkWindow* window) {
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe == nullptr) {
+    return FALSE;
+  }
+  g_autofree gchar* dir = g_path_get_dirname(exe);
+  g_autofree gchar* icon_path = g_build_filename(
+      dir, "data", "flutter_assets", "assets", "icon.png", nullptr);
+  GError* error = nullptr;
+  GdkPixbuf* icon = gdk_pixbuf_new_from_file(icon_path, &error);
+  if (icon == nullptr) {
+    g_warning("Failed to load bundled window icon %s: %s", icon_path,
+              error != nullptr ? error->message : "unknown error");
+    g_clear_error(&error);
+    return FALSE;
+  }
+  gtk_window_set_icon(window, icon);
+  g_object_unref(icon);
+  return TRUE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -113,12 +137,17 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_decorated(window, FALSE);
   // try setting icon for rustdesk, which uses the system cache
-  GtkIconTheme* theme = gtk_icon_theme_get_default();
-  gint icons[4] = {256, 128, 64, 32};
-  for (int i = 0; i < 4; i++) {
-    GdkPixbuf* icon = gtk_icon_theme_load_icon(theme, "rustdesk", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
-    if (icon != nullptr) {
-      gtk_window_set_icon(window, icon);
+  if (!try_set_window_icon_from_bundle(window)) {
+    GtkIconTheme* theme = gtk_icon_theme_get_default();
+    gint icons[4] = {256, 128, 64, 32};
+    for (int i = 0; i < 4; i++) {
+      GdkPixbuf* icon = gtk_icon_theme_load_icon(
+          theme, "wkaite-todesk", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
+      if (icon != nullptr) {
+        gtk_window_set_icon(window, icon);
+        g_object_unref(icon);
+        break;
+      }
     }
   }
   // Use a header bar when running in GNOME as this is the common style used
@@ -142,11 +171,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "rustdesk");
+    gtk_header_bar_set_title(header_bar, "wkaite todesk");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "rustdesk");
+    gtk_window_set_title(window, "wkaite todesk");
   }
 
   // auto bdw = bitsdojo_window_from(window); // <--- add this line
