@@ -765,7 +765,8 @@ def build_flutter_deb(version, features):
     system2(
         f'cp -r {flutter_build_dir}/* tmpdeb/usr/share/wkaite-todesk/')
     system2(
-        'cp ../res/rustdesk.service tmpdeb/usr/share/wkaite-todesk/files/systemd/')
+        'cp ../res/rustdesk.service '
+        'tmpdeb/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service')
     # Install the icon at every standard size the desktop shell may ask for.
     # Use Pillow from the Flutter/pub cache rather than relying on ImageMagick.
     python3_icon_resize()

@@ -2242,11 +2242,15 @@ jobs:
       - name: Verify Linux package layout
         if: inputs.linux-only && env.UPLOAD_ARTIFACT == 'true'
         run: |
+          set -euo pipefail
           package="wkaite-todesk-${VERSION}-${{ matrix.job.arch }}.deb"
-          test "$(dpkg-deb -f "$package" Package)" = "wkaite-todesk"
+          echo "package=$package"
+          dpkg-deb -f "$package" Package
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           dpkg-deb -x "$package" "$tmp"
+          find "$tmp/usr/share/wkaite-todesk" "$tmp/usr/share/applications" "$tmp/usr/share/icons" -maxdepth 4 -type f | sort | while read -r f; do echo "file=$f"; done
+          test "$(dpkg-deb -f "$package" Package)" = "wkaite-todesk"
           test -x "$tmp/usr/share/wkaite-todesk/wkaite-todesk"
           test -f "$tmp/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service"
           test -f "$tmp/usr/share/applications/wkaite-todesk.desktop"
