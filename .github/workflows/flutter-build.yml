@@ -2174,9 +2174,13 @@ jobs:
             export CARGO_INCREMENTAL=0
             export DEB_ARCH=${{ matrix.job.deb_arch }}
             python3 ./build.py --flutter --skip-cargo
-            # build.py emits the canonical brand/version name directly.
-            test -f "wkaite-todesk-${VERSION}.deb"
-            cp "wkaite-todesk-${VERSION}.deb" "wkaite-todesk-${VERSION}-${{ matrix.job.arch }}.deb"
+            # build.py emits the canonical brand/version name directly. Read the
+            # version inside the container because run-on-arch does not inherit the
+            # workflow-level VERSION environment variable.
+            version="$(sed -n 's/^version = ".*"$/&/p' Cargo.toml | head -1 | cut -d\" -f2)"
+            test -n "$version"
+            test -f "wkaite-todesk-${version}.deb"
+            cp "wkaite-todesk-${version}.deb" "wkaite-todesk-${version}-${{ matrix.job.arch }}.deb"
 
             if [[ "${{ inputs.linux-only }}" == "true" ]]; then
               exit 0
