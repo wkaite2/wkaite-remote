@@ -767,8 +767,11 @@ def build_flutter_deb(version, features):
     # Flutter still emits the upstream executable name inside the bundle.
     # Rename it here so the launcher, systemd unit, and desktop file all point
     # at the same file.
-    system2('mv tmpdeb/usr/share/wkaite-todesk/rustdesk '
-            'tmpdeb/usr/share/wkaite-todesk/wkaite-todesk')
+    if os.path.exists('tmpdeb/usr/share/wkaite-todesk/rustdesk'):
+        system2('mv tmpdeb/usr/share/wkaite-todesk/rustdesk '
+                'tmpdeb/usr/share/wkaite-todesk/wkaite-todesk')
+    if not os.path.exists('tmpdeb/usr/share/wkaite-todesk/wkaite-todesk'):
+        raise Exception('Flutter bundle did not produce wkaite-todesk')
     system2(
         'cp ../res/rustdesk.service '
         'tmpdeb/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service')
