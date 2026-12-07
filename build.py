@@ -738,12 +738,13 @@ def python3_icon_resize():
     # Keep this packaging step dependency-free. The repository already carries
     # multiple icon sizes; copy the real artwork rather than generating thumbnails
     # with an image tool that may not exist in the Ubuntu 18.04 build container.
-    system2(
-        'for size in 32 64 128 256; do '
-        'mkdir -p tmpdeb/usr/share/icons/hicolor/${size}x${size}/apps; '
-        'cp ../res/${size}x${size}.png tmpdeb/usr/share/icons/hicolor/${size}x${size}/apps/wkaite-todesk.png; '
-        'done'
-    )
+    for size, source in ((32, '32x32.png'), (64, '64x64.png'),
+                         (128, '128x128.png'), (256, '128x128@2x.png')):
+        system2(f'mkdir -p tmpdeb/usr/share/icons/hicolor/{size}x{size}/apps')
+        system2(
+            f'cp ../res/{source} '
+            f'tmpdeb/usr/share/icons/hicolor/{size}x{size}/apps/wkaite-todesk.png'
+        )
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/512x512/apps')
     system2('cp ../res/icon.png tmpdeb/usr/share/icons/hicolor/512x512/apps/wkaite-todesk.png')
 
