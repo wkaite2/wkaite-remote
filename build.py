@@ -734,6 +734,23 @@ def retarget_control_to_drm_variant():
         f.write(body)
 
 
+def python3_icon_resize():
+    system2(
+        "python3 - <<'PY'\n"
+        "import os\n"
+        "from PIL import Image\n"
+        "for size in (32, 64, 128, 256, 512):\n"
+        "    outdir = f'tmpdeb/usr/share/icons/hicolor/{size}x{size}/apps'\n"
+        "    os.makedirs(outdir, exist_ok=True)\n"
+        "    image = Image.open('../res/icon.png').convert('RGBA')\n"
+        "    image.thumbnail((size, size), Image.Resampling.LANCZOS)\n"
+        "    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))\n"
+        "    canvas.paste(image, ((size - image.width) // 2, (size - image.height) // 2), image)\n"
+        "    canvas.save(f'{outdir}/wkaite-todesk.png', optimize=True)\n"
+        "PY"
+    )
+
+
 def build_flutter_deb(version, features):
     if not skip_cargo:
         system2(f'cargo build --locked --features {features} --lib --release')
@@ -752,8 +769,9 @@ def build_flutter_deb(version, features):
         f'cp -r {flutter_build_dir}/* tmpdeb/usr/share/wkaite-todesk/')
     system2(
         'cp ../res/rustdesk.service tmpdeb/usr/share/wkaite-todesk/files/systemd/')
-    system2(
-        'cp ../res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png')
+    # Install the icon at every standard size the desktop shell may ask for.
+    # Use Pillow from the Flutter/pub cache rather than relying on ImageMagick.
+    python3_icon_resize()
     system2(
         'cp ../res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/wkaite-todesk.svg')
     system2(

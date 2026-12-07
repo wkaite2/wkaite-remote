@@ -6,9 +6,15 @@ case $1 in
     install|upgrade)
 		INITSYS=$(ls -al /proc/1/exe | awk -F' ' '{print $NF}' | awk -F'/' '{print $NF}')
 		if [ "systemd" == "${INITSYS}" ]; then
+			service wkaite-todesk stop || true
 			service rustdesk stop || true
-      sleep 1
-      rm -rf /usr/bin/libsciter-gtk.so
+			systemctl disable rustdesk || true
+			rm -f /etc/systemd/system/rustdesk.service /usr/lib/systemd/system/rustdesk.service /usr/lib/systemd/user/rustdesk.service || true
+			sleep 1
+			rm -rf /usr/bin/libsciter-gtk.so
+			# Remove the old upstream desktop entry so an upgraded system does not
+			# keep a stale icon-less launcher next to the branded one.
+			rm -f /usr/share/applications/rustdesk.desktop /usr/share/applications/rustdesk-link.desktop || true
 		fi
         ;;
 esac
