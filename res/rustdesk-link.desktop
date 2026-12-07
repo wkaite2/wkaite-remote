@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=WKAite Remote
+Name=wkaite todesk
 NoDisplay=true
 MimeType=x-scheme-handler/rustdesk;
-TryExec=rustdesk
-Exec=rustdesk %u
-Icon=/usr/share/icons/hicolor/256x256/apps/rustdesk.png
+TryExec=wkaite-todesk
+Exec=wkaite-todesk %u
+Icon=/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png
 Terminal=false
 Type=Application
 StartupNotify=false
-StartupWMClass=rustdesk
+StartupWMClass=wkaite todesk
