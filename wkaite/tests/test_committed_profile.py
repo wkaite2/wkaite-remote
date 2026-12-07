@@ -58,6 +58,8 @@ class CommittedProfileTests(unittest.TestCase):
         build = (ROOT / "build.py").read_text(encoding="utf-8")
         self.assertIn("Package: wkaite-todesk", build)
         self.assertIn("tmpdeb/usr/share/wkaite-todesk", build)
+        self.assertIn("tmpdeb/usr/share/wkaite-todesk/wkaite-todesk", build)
+        self.assertIn("files/systemd/wkaite-todesk.service", build)
         service = (ROOT / "res/rustdesk.service").read_text(encoding="utf-8")
         self.assertIn("ExecStart=/usr/bin/wkaite-todesk --service", service)
         postinst = (ROOT / "res/DEBIAN/postinst").read_text(encoding="utf-8")
@@ -65,6 +67,9 @@ class CommittedProfileTests(unittest.TestCase):
         desktop = (ROOT / "res/rustdesk.desktop").read_text(encoding="utf-8")
         self.assertIn("Name=wkaite todesk", desktop)
         self.assertIn("Exec=wkaite-todesk %u", desktop)
+        self.assertIn("StartupWMClass=com.wkaite.remote", desktop)
+        cmake = (ROOT / "flutter/linux/CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('set(APPLICATION_ID "com.wkaite.remote")', cmake)
 
     def test_windows_upgrade_identity_and_legacy_cleanup(self):
         preprocess = (ROOT / "res/msi/preprocess.py").read_text(encoding="utf-8")
