@@ -735,21 +735,17 @@ def retarget_control_to_drm_variant():
 
 
 def python3_icon_resize():
+    # Keep this packaging step dependency-free. The repository already carries
+    # multiple icon sizes; copy the real artwork rather than generating thumbnails
+    # with an image tool that may not exist in the Ubuntu 18.04 build container.
     system2(
-        "python3 - <<'PY'\n"
-        "import os\n"
-        "from PIL import Image\n"
-        "for size in (32, 48, 64, 128, 256, 512):\n"
-        "    outdir = f'tmpdeb/usr/share/icons/hicolor/{size}x{size}/apps'\n"
-        "    os.makedirs(outdir, exist_ok=True)\n"
-        "    image = Image.open('../res/icon.png').convert('RGBA')\n"
-        "    image.thumbnail((size, size), Image.Resampling.LANCZOS)\n"
-        "    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))\n"
-        "    canvas.paste(image, ((size - image.width) // 2, (size - image.height) // 2), image)\n"
-        "    canvas.save(f'{outdir}/wkaite-todesk.png', optimize=True)\n"
-        "PY"
+        'for size in 32 64 128 256; do '
+        'mkdir -p tmpdeb/usr/share/icons/hicolor/${size}x${size}/apps; '
+        'cp ../res/${size}x${size}.png tmpdeb/usr/share/icons/hicolor/${size}x${size}/apps/wkaite-todesk.png; '
+        'done'
     )
-
+    system2('mkdir -p tmpdeb/usr/share/icons/hicolor/512x512/apps')
+    system2('cp ../res/icon.png tmpdeb/usr/share/icons/hicolor/512x512/apps/wkaite-todesk.png')
 
 def build_flutter_deb(version, features):
     if not skip_cargo:
@@ -764,7 +760,7 @@ def build_flutter_deb(version, features):
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/scalable/apps/')
     system2('mkdir -p tmpdeb/usr/share/applications/')
     system2('mkdir -p tmpdeb/usr/share/polkit-1/actions')
-    system2('rm tmpdeb/usr/bin/wkaite-todesk || true')
+    system2('rm -f tmpdeb/usr/bin/wkaite-todesk')
     system2(
         f'cp -r {flutter_build_dir}/* tmpdeb/usr/share/wkaite-todesk/')
     system2(
