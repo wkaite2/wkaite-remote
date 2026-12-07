@@ -2174,12 +2174,9 @@ jobs:
             export CARGO_INCREMENTAL=0
             export DEB_ARCH=${{ matrix.job.deb_arch }}
             python3 ./build.py --flutter --skip-cargo
-            for name in rustdesk*??.deb; do
-              mv "$name" "${name%%.deb}-${{ matrix.job.arch }}.deb"
-            done
-            for name in rustdesk-*-${{ matrix.job.arch }}.deb; do
-              mv "$name" "wkaite-todesk-${name#rustdesk-}"
-            done
+            # build.py emits the canonical brand/version name directly.
+            test -f "wkaite-todesk-${VERSION}.deb"
+            cp "wkaite-todesk-${VERSION}.deb" "wkaite-todesk-${VERSION}-${{ matrix.job.arch }}.deb"
 
             if [[ "${{ inputs.linux-only }}" == "true" ]]; then
               exit 0
