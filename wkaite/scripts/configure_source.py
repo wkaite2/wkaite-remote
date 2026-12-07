@@ -101,6 +101,7 @@ pub fn apply() {{
         let mut builtin = config::BUILTIN_SETTINGS.write().unwrap();
         builtin.insert(keys::OPTION_REGISTER_DEVICE.into(), "N".into());
         builtin.insert(keys::OPTION_HIDE_SERVER_SETTINGS.into(), "Y".into());
+        builtin.insert(keys::OPTION_HIDE_HELP_CARDS.into(), "Y".into());
     }}
 }}
 '''

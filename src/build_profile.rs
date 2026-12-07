@@ -36,6 +36,7 @@ pub fn apply() {
         builtin.insert(keys::OPTION_ENABLE_CLIPBOARD.into(), "Y".into());
         builtin.insert(keys::OPTION_ENABLE_FILE_TRANSFER.into(), "Y".into());
         builtin.insert(keys::OPTION_REMOVE_PRESET_PASSWORD_WARNING.into(), "Y".into());
+        builtin.insert(keys::OPTION_HIDE_HELP_CARDS.into(), "Y".into());
         builtin.insert("hide-powered-by-me".into(), "Y".into());
     }
 }

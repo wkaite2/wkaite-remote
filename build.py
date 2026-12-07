@@ -739,7 +739,7 @@ def python3_icon_resize():
         "python3 - <<'PY'\n"
         "import os\n"
         "from PIL import Image\n"
-        "for size in (32, 64, 128, 256, 512):\n"
+        "for size in (32, 48, 64, 128, 256, 512):\n"
         "    outdir = f'tmpdeb/usr/share/icons/hicolor/{size}x{size}/apps'\n"
         "    os.makedirs(outdir, exist_ok=True)\n"
         "    image = Image.open('../res/icon.png').convert('RGBA')\n"

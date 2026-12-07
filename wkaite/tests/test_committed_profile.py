@@ -22,6 +22,7 @@ class CommittedProfileTests(unittest.TestCase):
         self.assertIn('INPUT_METHODS: &[&str] = &["keyboard", "mouse", "clipboard", "file-transfer"]', profile)
         for key in ("OPTION_ENABLE_KEYBOARD", "OPTION_ENABLE_CLIPBOARD", "OPTION_ENABLE_FILE_TRANSFER"):
             self.assertIn(key, profile)
+        self.assertIn('OPTION_HIDE_HELP_CARDS.into(), "Y".into()', profile)
 
     def test_android_public_identity(self):
         gradle = (ROOT / "flutter/android/app/build.gradle").read_text(encoding="utf-8")
