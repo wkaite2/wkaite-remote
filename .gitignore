@@ -68,3 +68,6 @@ wkaite/secrets/
 
 __pycache__/
 *.pyc
+
+# Release artifacts are published to GitHub Releases and the download server.
+/generated/

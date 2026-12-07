@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Derive all WKAite Remote packaging icons from the approved square cover."""
+"""Derive all wkaite todesk packaging icons from the approved square cover."""
 
 from __future__ import annotations
 
@@ -136,7 +136,7 @@ def main() -> int:
     parser.add_argument("--site", required=True, type=Path, help="download-site directory")
     args = parser.parse_args()
     build_assets(args.source.resolve(), args.root.resolve(), args.site.resolve())
-    print(f"generated WKAite Remote icons from {args.source}")
+    print(f"generated wkaite todesk icons from {args.source}")
     return 0
 
 
