@@ -70,6 +70,14 @@ class CommittedProfileTests(unittest.TestCase):
         self.assertIn("StartupWMClass=com.wkaite.remote", desktop)
         cmake = (ROOT / "flutter/linux/CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn('set(APPLICATION_ID "com.wkaite.remote")', cmake)
+        try:
+            from PIL import Image
+        except ImportError:
+            pass
+        else:
+            for relative in ("flutter/assets/icon.png", "res/icon.png", "res/tray-icon.ico"):
+                with Image.open(ROOT / relative) as image:
+                    self.assertEqual(image.mode, "RGBA", relative)
 
     def test_windows_upgrade_identity_and_legacy_cleanup(self):
         preprocess = (ROOT / "res/msi/preprocess.py").read_text(encoding="utf-8")

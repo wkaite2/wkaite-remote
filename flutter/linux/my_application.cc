@@ -125,6 +125,7 @@ static gboolean try_set_window_icon_from_bundle(GtkWindow* window) {
     return FALSE;
   }
   gtk_window_set_icon(window, icon);
+  g_message("Loaded bundled window icon %s", icon_path);
   g_object_unref(icon);
   return TRUE;
 }
