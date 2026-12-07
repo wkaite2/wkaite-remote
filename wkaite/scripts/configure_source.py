@@ -189,7 +189,6 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
         ("flutter/linux/CMakeLists.txt", 'set(BINARY_NAME "rustdesk")',
          'set(BINARY_NAME "wkaite-todesk")'),
         ("flutter/linux/my_application.cc", '"rustdesk"', '"wkaite todesk"'),
-        ("flutter/linux/CMakeLists.txt", 'set(APPLICATION_ID "com.carriez.flutter_hbb")', f'set(APPLICATION_ID "{profile["package_id"]}")'),
         ("res/rustdesk.desktop", "Exec=rustdesk %u", "Exec=wkaite-todesk %u"),
         ("res/rustdesk-link.desktop", "Exec=rustdesk %u", "Exec=wkaite-todesk %u"),
         ("res/rustdesk-link.desktop", "TryExec=rustdesk", "TryExec=wkaite-todesk"),
@@ -219,6 +218,15 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
         updated = replace_strict(original, old, new, path)
         if updated != original:
             branding_updates.append((path, updated, original))
+    linux_cmake = root / "flutter/linux/CMakeLists.txt"
+    if linux_cmake.is_file():
+        original = linux_cmake.read_text(encoding="utf-8")
+        updated = original.replace(
+            'set(APPLICATION_ID "com.carriez.flutter_hbb")',
+            f'set(APPLICATION_ID "{profile["package_id"]}")',
+        )
+        if updated != original:
+            branding_updates.append((linux_cmake, updated, original))
     service_path = root / "res/rustdesk.service"
     if service_path.is_file():
         original = service_path.read_text(encoding="utf-8")
