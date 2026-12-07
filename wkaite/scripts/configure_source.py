@@ -197,7 +197,6 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
         ("res/rustdesk.service", "Description=RustDesk", f'Description={profile["product_name"]}'),
         ("res/rustdesk.service", "ExecStart=/usr/bin/rustdesk --service", "ExecStart=/usr/bin/wkaite-todesk --service"),
         ("res/rustdesk.service", 'pkill -f "rustdesk --"', 'pkill -f "wkaite-todesk --"'),
-        ("res/rustdesk.service", "PIDFile=/run/rustdesk.pid", "PIDFile=/run/wkaite-todesk.pid"),
         ("res/rustdesk.desktop", "Name=RustDesk", f'Name={profile["product_name"]}'),
         ("res/rustdesk-link.desktop", "Name=RustDesk", f'Name={profile["product_name"]}'),
         (
@@ -219,6 +218,12 @@ def configure_source(profile: dict[str, Any], root: Path) -> None:
         updated = replace_strict(original, old, new, path)
         if updated != original:
             branding_updates.append((path, updated, original))
+    service_path = root / "res/rustdesk.service"
+    if service_path.is_file():
+        original = service_path.read_text(encoding="utf-8")
+        updated = original.replace("PIDFile=/run/rustdesk.pid", "PIDFile=/run/wkaite-todesk.pid")
+        if updated != original:
+            branding_updates.append((service_path, updated, original))
     lib = inject_once(lib, LIB_ANCHOR, "mod build_profile;", f"mod build_profile;\n{LIB_ANCHOR}")
     runner_rc = root / "flutter/windows/runner/Runner.rc"
     if runner_rc.is_file():
