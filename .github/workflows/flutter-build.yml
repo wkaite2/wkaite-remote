@@ -2249,6 +2249,12 @@ jobs:
           test -x "$tmp/usr/share/wkaite-todesk/wkaite-todesk"
           test -f "$tmp/usr/share/wkaite-todesk/files/systemd/wkaite-todesk.service"
           test -f "$tmp/usr/share/applications/wkaite-todesk.desktop"
+          test -f "$tmp/usr/share/icons/hicolor/32x32/apps/wkaite-todesk.png"
+          test -f "$tmp/usr/share/icons/hicolor/64x64/apps/wkaite-todesk.png"
+          test -f "$tmp/usr/share/icons/hicolor/128x128/apps/wkaite-todesk.png"
+          test -f "$tmp/usr/share/icons/hicolor/256x256/apps/wkaite-todesk.png"
+          test -f "$tmp/usr/share/icons/hicolor/512x512/apps/wkaite-todesk.png"
+          test -f "$tmp/usr/share/icons/hicolor/scalable/apps/wkaite-todesk.svg"
           ! grep -q '/usr/share/rustdesk' "$tmp/usr/lib/systemd/system/wkaite-todesk.service"
 
       - name: Upload Linux release package
